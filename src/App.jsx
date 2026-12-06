@@ -27,6 +27,32 @@ const LEADER_SECTIONS = [
   ['circleManager', 'Circle Manager (Rover Scouts)']
 ];
 const leaderSectionsOf = r => LEADER_SECTIONS.reduce((sum, [key]) => sum + Number(r[key] || 0), 0);
+const autoAssignUnassignedLeaders = record => {
+  const unassigned = Math.max(0, Math.round(Number(record.leaders || 0) - leaderSectionsOf(record)));
+  if (!unassigned) return record;
+
+  const weights = SECTIONS.map(([key]) => Math.max(0, Number(record[key] || 0)));
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  const allocations = weights.map(weight => totalWeight ? Math.floor(unassigned * weight / totalWeight) : 0);
+  const remainders = weights.map((weight, index) => ({
+    index,
+    value: totalWeight ? (unassigned * weight / totalWeight) - allocations[index] : 0
+  }));
+
+  if (!totalWeight) {
+    allocations[0] = unassigned;
+  } else {
+    remainders
+      .sort((a, b) => b.value - a.value)
+      .slice(0, unassigned - allocations.reduce((sum, count) => sum + count, 0))
+      .forEach(({ index }) => { allocations[index] += 1; });
+  }
+
+  return LEADER_SECTIONS.reduce((updated, [leaderKey], index) => ({
+    ...updated,
+    [leaderKey]: Number(updated[leaderKey] || 0) + allocations[index]
+  }), record);
+};
 const scoutSectionGenderIssues = record => SECTIONS
   .filter(([key]) => Number(record[key] || 0) > 0)
   .filter(([key]) => {
@@ -440,6 +466,22 @@ export default function App() {
     })
     .filter(Boolean);
   const totalUnassignedLeaders = unassignedLeaderRecords.reduce((sum, r) => sum + r.unassigned, 0);
+  function autoAssignAllUnassignedLeaders() {
+    if (!isAdmin) {
+      window.alert('Only the admin account can assign registration sections.');
+      return;
+    }
+    if (!unassignedLeaderRecords.length) return;
+    const confirmed = window.confirm(
+      `Automatically assign ${fmt(totalUnassignedLeaders)} unassigned unit leaders across ${fmt(unassignedLeaderRecords.length)} registrations, distributed in proportion to each registration's scout section counts? Existing assignments will be kept.`
+    );
+    if (!confirmed) return;
+
+    setDb(prev => ({
+      ...prev,
+      records: prev.records.map(record => autoAssignUnassignedLeaders(record))
+    }));
+  }
   const validationIssues = records
     .map(r => {
       const scoutTotal = scoutsOf(r);
@@ -1500,17 +1542,30 @@ export default function App() {
               title={`⚠️ Action Required: ${fmt(totalUnassignedLeaders)} Unit Leaders Unassigned to Sections`}
               subtitle={`${unassignedLeaderRecords.length} school registration(s) have unit leaders recorded without a section assignment. Click "Assign Sections" below to categorize them.`}
               action={
-                <button
-                  type="button"
-                  className="btn gold"
-                  style={{ padding: '6px 12px', fontSize: '11px' }}
-                  onClick={() => {
-                    setFilterUnassignedOnly(true);
-                    setPage('registrations');
-                  }}
-                >
-                  View in Registrations ({unassignedLeaderRecords.length})
-                </button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '6px' }}>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      className="btn gold"
+                      style={{ padding: '6px 12px', fontSize: '11px' }}
+                      onClick={autoAssignAllUnassignedLeaders}
+                      title="Distribute leaders across sections in proportion to scout counts"
+                    >
+                      <Users size={14}/> Auto-assign all
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn gold"
+                    style={{ padding: '6px 12px', fontSize: '11px' }}
+                    onClick={() => {
+                      setFilterUnassignedOnly(true);
+                      setPage('registrations');
+                    }}
+                  >
+                    View in Registrations ({unassignedLeaderRecords.length})
+                  </button>
+                </div>
               }
             >
               <div className="table-wrap" style={{ maxHeight: '280px', overflowY: 'auto' }}>
