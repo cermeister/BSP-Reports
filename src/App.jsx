@@ -808,7 +808,8 @@ export default function App() {
 
       const aisM = val('aisM');
       const aisF = val('aisF');
-      const totalRegistered = totalScouts + aisM + aisF;
+      const aisTotal = aisM + aisF;
+      const totalRegistered = totalScouts + aisTotal;
 
       return {
         no: index + 1,
@@ -827,6 +828,7 @@ export default function App() {
         totalScouts,
         aisM,
         aisF,
+        aisTotal,
         totalRegistered
       };
     });
@@ -835,7 +837,7 @@ export default function App() {
   const transmittalTotals = useMemo(() => {
     const sum = {
       kidM: 0, kidF: 0, kabM: 0, kabF: 0, boyM: 0, boyF: 0, seniorM: 0, seniorF: 0, roverM: 0, roverF: 0,
-      totalScouts: 0, aisM: 0, aisF: 0, totalRegistered: 0
+      totalScouts: 0, aisM: 0, aisF: 0, aisTotal: 0, totalRegistered: 0
     };
     transmittalRows.forEach(row => {
       SECTIONS.forEach(([secKey]) => {
@@ -845,6 +847,7 @@ export default function App() {
       sum.totalScouts += row.totalScouts;
       sum.aisM += row.aisM;
       sum.aisF += row.aisF;
+      sum.aisTotal += row.aisTotal;
       sum.totalRegistered += row.totalRegistered;
     });
     return sum;
@@ -2286,7 +2289,7 @@ export default function App() {
 
               <div className="transmittal-addressee">
                 <div><b>ROSCHELLE JOHN BENEDICT O. MEDELLIN</b></div>
-                <div>RYDO III (Assigned In Charge)</div>
+                <div>RYDO III (Officer in Charge)</div>
                 <div>Northeastern Mindanao Regional Coordination Office</div>
               </div>
 
@@ -2307,7 +2310,7 @@ export default function App() {
                         </th>
                       ))}
                       <th rowSpan={2} className="col-total-scouts">TOTAL<br/>SCOUTS</th>
-                      <th colSpan={2} className="col-ais">AIS</th>
+                      <th colSpan={3} className="col-ais">AIS</th>
                       <th rowSpan={2} className="col-total-reg">TOTAL<br/>REGISTERED</th>
                     </tr>
                     <tr>
@@ -2319,6 +2322,7 @@ export default function App() {
                       ))}
                       <th className="col-mf">M</th>
                       <th className="col-mf">F</th>
+                      <th className="col-mf">TOTAL</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2391,6 +2395,7 @@ export default function App() {
                             onChange={e => updateTransmittalCell(row.key, 'aisF', e.target.value)}
                           />
                         </td>
+                        <td className="text-center total-col">{fmt(row.aisTotal)}</td>
                         <td className="text-center total-col">{fmt(row.totalRegistered)}</td>
                       </tr>
                     ))}
@@ -2405,6 +2410,7 @@ export default function App() {
                       <td className="text-center">{fmt(transmittalTotals.totalScouts)}</td>
                       <td className="text-center">{fmt(transmittalTotals.aisM)}</td>
                       <td className="text-center">{fmt(transmittalTotals.aisF)}</td>
+                      <td className="text-center">{fmt(transmittalTotals.aisTotal)}</td>
                       <td className="text-center">{fmt(transmittalTotals.totalRegistered)}</td>
                     </tr>
                   </tbody>
