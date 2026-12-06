@@ -2322,7 +2322,7 @@ export default function App() {
                       ))}
                       <th className="col-mf">M</th>
                       <th className="col-mf">F</th>
-                      <th className="col-mf">TOTAL</th>
+                      <th className="col-total-ais">TOTAL</th>
                     </tr>
                   </thead>
                   <tbody>

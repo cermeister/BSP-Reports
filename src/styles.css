@@ -40,3 +40,15 @@
   }
   .mmrr-blank-row td{height:6px!important;padding:0!important}
 }
+@media print{
+  .transmittal-sheet{width:100%;max-width:none;padding:8px 0!important}
+  .transmittal-table{width:100%!important;min-width:0!important;table-layout:fixed!important}
+  .transmittal-table .col-no{width:3%}
+  .transmittal-table .col-division{width:30%;min-width:0}
+  .transmittal-table .col-mf{width:3.4%}
+  .transmittal-table .col-total-scouts,.transmittal-table .col-total-reg{width:8%}
+  .transmittal-table .col-total-ais{width:7%}
+  .transmittal-table th,.transmittal-table td{padding:2px 2px!important;white-space:normal}
+  .transmittal-table .col-section{white-space:nowrap}
+  .transmittal-table .division-cell{overflow-wrap:anywhere}
+}
