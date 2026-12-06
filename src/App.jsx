@@ -554,6 +554,15 @@ export default function App() {
       records: prev.records.map(record => targetIds.has(record.id) ? assignRecord(record) : record)
     }));
   }
+  function markFeeReviewOk(id) {
+    if (!isAdmin) return;
+    setDb(prev => ({
+      ...prev,
+      records: prev.records.map(record => record.id === id
+        ? { ...record, feeReviewAcknowledged: true }
+        : record)
+    }));
+  }
   function autoAssignAllUnassignedLeaders(targetRecords = unassignedLeaderRecords, scope = 'all registrations') {
     if (!isAdmin) {
       window.alert('Only the admin account can assign registration sections.');
@@ -638,6 +647,7 @@ export default function App() {
   });
   const feeReviewRecords = dashboardRecords
     .map(record => {
+      if (record.feeReviewAcknowledged) return null;
       const scouts = scoutsOf(record);
       const leaders = Number(record.leaders || 0);
       const heads = Number(record.heads || 0);
@@ -1243,7 +1253,7 @@ export default function App() {
     }
     e.preventDefault();
     const finalLeaders = formLeaderSections > 0 ? formLeaderSections : Number(form.leaders || 0);
-    const record = { ...form, leaders: finalLeaders, id: editingId || crypto.randomUUID(), expected };
+    const record = { ...form, leaders: finalLeaders, id: editingId || crypto.randomUUID(), expected, feeReviewAcknowledged: false };
     const returnTab = editReturnTab;
     const leaderGenderMismatch = Number(finalLeaders) !== Number(form.leaderMale) + Number(form.leaderFemale);
     const headGenderMismatch = Number(form.heads) !== Number(form.headMale) + Number(form.headFemale);
@@ -1796,6 +1806,15 @@ export default function App() {
                               onClick={() => editRecord(record)}
                             >
                               <Pencil size={15}/>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn outline"
+                              style={{ padding: '4px 8px', fontSize: '10px', whiteSpace: 'nowrap' }}
+                              title="Acknowledge this variance and hide it from the dashboard review list"
+                              onClick={() => markFeeReviewOk(record.id)}
+                            >
+                              Mark OK
                             </button>
                           </td>
                         )}
