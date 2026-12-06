@@ -2106,42 +2106,42 @@ export default function App() {
                   )}
                 </div>
               </div>
-              {(transmittalRows.some(row => row.hasMixedOrMissingGender) || isAdmin) && (
-                <div className="notice" style={{ marginTop: '12px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+                {transmittalRows.some(row => row.hasMixedOrMissingGender) && (
+                <div className="notice" style={{ marginTop: '12px' }}>
                   <div style={{ minWidth: 0 }}>
-                    {transmittalRows.some(row => row.hasMixedOrMissingGender) && <>
-                      <strong>Per-section gender input note:</strong> Some registration entries still need Male/Female counts by scout section. Click a question mark in the transmittal table, then choose the entry to edit:
-                      <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
-                        {transmittalRows.filter(row => row.hasMixedOrMissingGender).map(row => (
-                          <li key={row.key}>
-                            <b>{row.label}:</b>{' '}
-                            {SECTIONS.filter(([secKey]) => row.sectionTotals[secKey] > 0).map(([secKey, label]) => `${label.replace(' Scouts', '')}: ${fmt(row.sectionTotals[secKey])}`).join(', ')}
-                            {(row.mixedMale > 0 || row.mixedFemale > 0) ? ` (Mixed records — Male: ${fmt(row.mixedMale)}, Female: ${fmt(row.mixedFemale)})` : ''}
-                            {row.unrecordedGenderScouts > 0 ? ` (${fmt(row.unrecordedGenderScouts)} without gender recorded)` : ''}
-                          </li>
-                        ))}
-                      </ul>
-                    </>}
+                    <strong>Per-section gender input note:</strong> Some registration entries still need Male/Female counts by scout section. Click a question mark in the transmittal table, then choose the entry to edit:
+                    <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                      {transmittalRows.filter(row => row.hasMixedOrMissingGender).map(row => (
+                        <li key={row.key}>
+                          <b>{row.label}:</b>{' '}
+                          {SECTIONS.filter(([secKey]) => row.sectionTotals[secKey] > 0).map(([secKey, label]) => `${label.replace(' Scouts', '')}: ${fmt(row.sectionTotals[secKey])}`).join(', ')}
+                          {(row.mixedMale > 0 || row.mixedFemale > 0) ? ` (Mixed records — Male: ${fmt(row.mixedMale)}, Female: ${fmt(row.mixedFemale)})` : ''}
+                          {row.unrecordedGenderScouts > 0 ? ` (${fmt(row.unrecordedGenderScouts)} without gender recorded)` : ''}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      className="btn gold"
-                      style={{ padding: '6px 10px', fontSize: '11px', flexShrink: 0, opacity: transmittalIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r)) ? 1 : 0.6 }}
-                      disabled={!transmittalIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r))}
-                      title={transmittalIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r)) ? 'Auto-assign unassigned leaders in this transmittal period' : 'No unassigned leaders in this transmittal period'}
-                      onClick={() => autoAssignAllUnassignedLeaders(transmittalIssueRecords, 'the selected transmittal period')}
-                    >
-                      <Users size={14}/> Auto-assign sections
-                    </button>
-                  )}
                 </div>
               )}
               {transmittalIssueRecords.length > 0 && (
                 <div className="mmrr-consolidation-list" id="transmittal-consolidation-list">
                   <div className="mmrr-consolidation-heading">
                     <strong>Registration entries needing consolidation</strong>
-                    <span>{transmittalIssueRecords.length} {transmittalIssueRecords.length === 1 ? 'entry' : 'entries'}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px' }}>
+                      <span>{transmittalIssueRecords.length} {transmittalIssueRecords.length === 1 ? 'entry' : 'entries'}</span>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          className="btn gold"
+                          style={{ padding: '5px 9px', fontSize: '11px' }}
+                          disabled={!transmittalIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r))}
+                          title={transmittalIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r)) ? 'Auto-assign unassigned leaders in these listed entries' : 'No unassigned leaders in these listed entries'}
+                          onClick={() => autoAssignAllUnassignedLeaders(transmittalIssueRecords, 'the listed transmittal entries')}
+                        >
+                          <Users size={13}/> Auto-assign leaders to sections
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {transmittalIssueRecords.map(r => (
                     <button
@@ -2471,60 +2471,60 @@ export default function App() {
                   )}
                 </div>
 
-                {(mmrrData.mixedScoutNote || mmrrData.mixedLeaderNote || isAdmin) && (
-                  <div className="notice" style={{ marginTop: '12px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+                {(mmrrData.mixedScoutNote || mmrrData.mixedLeaderNote) && (
+                  <div className="notice" style={{ marginTop: '12px' }}>
                     <div style={{ minWidth: 0 }}>
-                      {(mmrrData.mixedScoutNote || mmrrData.mixedLeaderNote) && <>
-                        <strong>Gender breakdown note for {mmrrMonthLabel}:</strong>
-                        <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
-                          {mmrrData.mixedScoutNote && (
-                            <li>
-                              <b>Scouts:</b> Mixed/unrecorded gender records exist for this month (
-                              {mmrrData.mixedScoutNote.male > 0 || mmrrData.mixedScoutNote.female > 0
-                                ? `Mixed records total Male: ${fmt(mmrrData.mixedScoutNote.male)}, Female: ${fmt(mmrrData.mixedScoutNote.female)}`
-                                : ''}
-                              {mmrrData.mixedScoutNote.unrecorded > 0
-                                ? `${mmrrData.mixedScoutNote.male > 0 || mmrrData.mixedScoutNote.female > 0 ? '; ' : ''}${fmt(mmrrData.mixedScoutNote.unrecorded)} without gender`
-                                : ''}
-                              ). Enter Male/Female counts per section directly in the table below.
-                            </li>
-                          )}
-                          {mmrrData.mixedLeaderNote && (
-                            <li>
-                              <b>Unit Leaders:</b>{' '}
-                              {mmrrData.mixedLeaderNote.male > 0 || mmrrData.mixedLeaderNote.female > 0
-                                ? `Mixed records total Male: ${fmt(mmrrData.mixedLeaderNote.male)}, Female: ${fmt(mmrrData.mixedLeaderNote.female)}. `
-                                : ''}
-                              {mmrrData.mixedLeaderNote.unrecorded > 0
-                                ? `${fmt(mmrrData.mixedLeaderNote.unrecorded)} without gender. `
-                                : ''}
-                              {mmrrData.mixedLeaderNote.unassigned > 0
-                                ? `${fmt(mmrrData.mixedLeaderNote.unassigned)} unit leader(s) are not yet assigned to a section.`
-                                : ''}
-                            </li>
-                          )}
-                        </ul>
-                      </>}
+                      <strong>Gender breakdown note for {mmrrMonthLabel}:</strong>
+                      <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                        {mmrrData.mixedScoutNote && (
+                          <li>
+                            <b>Scouts:</b> Mixed/unrecorded gender records exist for this month (
+                            {mmrrData.mixedScoutNote.male > 0 || mmrrData.mixedScoutNote.female > 0
+                              ? `Mixed records total Male: ${fmt(mmrrData.mixedScoutNote.male)}, Female: ${fmt(mmrrData.mixedScoutNote.female)}`
+                              : ''}
+                            {mmrrData.mixedScoutNote.unrecorded > 0
+                              ? `${mmrrData.mixedScoutNote.male > 0 || mmrrData.mixedScoutNote.female > 0 ? '; ' : ''}${fmt(mmrrData.mixedScoutNote.unrecorded)} without gender`
+                              : ''}
+                            ). Enter Male/Female counts per section directly in the table below.
+                          </li>
+                        )}
+                        {mmrrData.mixedLeaderNote && (
+                          <li>
+                            <b>Unit Leaders:</b>{' '}
+                            {mmrrData.mixedLeaderNote.male > 0 || mmrrData.mixedLeaderNote.female > 0
+                              ? `Mixed records total Male: ${fmt(mmrrData.mixedLeaderNote.male)}, Female: ${fmt(mmrrData.mixedLeaderNote.female)}. `
+                              : ''}
+                            {mmrrData.mixedLeaderNote.unrecorded > 0
+                              ? `${fmt(mmrrData.mixedLeaderNote.unrecorded)} without gender. `
+                              : ''}
+                            {mmrrData.mixedLeaderNote.unassigned > 0
+                              ? `${fmt(mmrrData.mixedLeaderNote.unassigned)} unit leader(s) are not yet assigned to a section.`
+                              : ''}
+                          </li>
+                        )}
+                      </ul>
                     </div>
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        className="btn gold"
-                        style={{ padding: '6px 10px', fontSize: '11px', flexShrink: 0, opacity: mmrrIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r)) ? 1 : 0.6 }}
-                        disabled={!mmrrIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r))}
-                        title={mmrrIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r)) ? 'Auto-assign unassigned leaders in this MMRR period' : 'No unassigned leaders in this MMRR period'}
-                        onClick={() => autoAssignAllUnassignedLeaders(mmrrIssueRecords, 'the selected MMRR period')}
-                      >
-                        <Users size={14}/> Auto-assign sections
-                      </button>
-                    )}
                   </div>
                 )}
                 {mmrrIssueRecords.length > 0 && (
                   <div className="mmrr-consolidation-list" id="mmrr-consolidation-list">
                     <div className="mmrr-consolidation-heading">
                       <strong>Registration entries needing consolidation</strong>
-                      <span>{mmrrIssueRecords.length} {mmrrIssueRecords.length === 1 ? 'entry' : 'entries'}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px' }}>
+                        <span>{mmrrIssueRecords.length} {mmrrIssueRecords.length === 1 ? 'entry' : 'entries'}</span>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            className="btn gold"
+                            style={{ padding: '5px 9px', fontSize: '11px' }}
+                            disabled={!mmrrIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r))}
+                            title={mmrrIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r)) ? 'Auto-assign unassigned leaders in these listed entries' : 'No unassigned leaders in these listed entries'}
+                            onClick={() => autoAssignAllUnassignedLeaders(mmrrIssueRecords, 'the listed MMRR entries')}
+                          >
+                            <Users size={13}/> Auto-assign leaders to sections
+                          </button>
+                        )}
+                      </div>
                     </div>
                     {mmrrIssueRecords.map(r => (
                       <button
