@@ -636,6 +636,41 @@ export default function App() {
     }
     return recordDate.slice(5, 7) === selectedMonth;
   });
+  const feeReviewRecords = dashboardRecords
+    .map(record => {
+      const scouts = scoutsOf(record);
+      const leaders = Number(record.leaders || 0);
+      const heads = Number(record.heads || 0);
+      const standardExpected = scouts * 50 + leaders * 60 + heads * 100;
+      const paid = Number(record.paid || 0);
+      const standardVariance = paid - standardExpected;
+      const feeIssues = [];
+
+      if (scouts > 0 && Number(record.scoutFee || 0) !== 50) {
+        feeIssues.push(`Scout fee ${money(record.scoutFee)} per Scout; standard is ${money(50)}`);
+      }
+      if (leaders > 0 && Number(record.leaderFee || 0) !== 60) {
+        feeIssues.push(`Leader fee ${money(record.leaderFee)} per Unit Leader; standard is ${money(60)}`);
+      }
+      if (heads > 0 && Number(record.institutionFee || 0) !== 100) {
+        feeIssues.push(`Institutional Head fee ${money(record.institutionFee)}; standard is ${money(100)}`);
+      }
+      if (standardVariance !== 0) {
+        feeIssues.push(`Paid ${standardVariance > 0 ? 'above' : 'below'} standard total by ${money(Math.abs(standardVariance))}`);
+      }
+
+      return feeIssues.length ? {
+        ...record,
+        standardExpected,
+        recordedExpected: Number(record.expected ?? standardExpected),
+        paid,
+        standardVariance,
+        feeIssues
+      } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => Math.abs(b.standardVariance) - Math.abs(a.standardVariance));
+  const totalFeeReviewVariance = feeReviewRecords.reduce((sum, record) => sum + record.standardVariance, 0);
   const periodLabel = periodMode === 'daily'
     ? formatDisplayDate(selectedDate)
     : periodMode === 'range'
@@ -1710,6 +1745,60 @@ export default function App() {
                             <Pencil size={12}/> Assign Sections
                           </button>
                         </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
+          {feeReviewRecords.length > 0 && (
+            <Panel
+              title={`⚠️ Payment & Fee Review (${fmt(feeReviewRecords.length)})`}
+              subtitle={`Entries with nonstandard per-person rates or payments that differ from the standard fee total for ${periodLabel}.`}
+              action={<strong style={{ color: totalFeeReviewVariance > 0 ? '#991b1b' : '#173b5d', fontSize: '12px' }}>Net difference: {money(totalFeeReviewVariance)}</strong>}
+            >
+              <div className="table-wrap" style={{ maxHeight: '280px', overflowY: 'auto' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>School / Institution</th>
+                      <th>Receipt</th>
+                      <th>Fee / Payment Issue</th>
+                      <th>Standard Fee</th>
+                      <th>Recorded Expected</th>
+                      <th>Paid</th>
+                      <th>Difference</th>
+                      {isAdmin && <th className="no-print">Action</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {feeReviewRecords.map(record => (
+                      <tr key={record.id}>
+                        <td>{record.date || '—'}</td>
+                        <td><b>{record.school || 'Unnamed institution'}</b><br/>{record.division || '—'}</td>
+                        <td>{record.receipt || '—'}</td>
+                        <td style={{ color: '#92400e', fontWeight: 600 }}>{record.feeIssues.join('; ')}</td>
+                        <td>{money(record.standardExpected)}</td>
+                        <td>{money(record.recordedExpected)}</td>
+                        <td>{money(record.paid)}</td>
+                        <td style={{ color: record.standardVariance > 0 ? '#991b1b' : '#92400e', fontWeight: 700 }}>
+                          {record.standardVariance > 0 ? '+' : ''}{money(record.standardVariance)}
+                        </td>
+                        {isAdmin && (
+                          <td className="no-print">
+                            <button
+                              type="button"
+                              className="table-action"
+                              aria-label={`Edit ${record.school || 'registration'} receipt ${record.receipt || ''}`}
+                              title="Edit this registration"
+                              onClick={() => editRecord(record)}
+                            >
+                              <Pencil size={15}/>
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
