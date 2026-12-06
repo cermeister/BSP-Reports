@@ -466,20 +466,23 @@ export default function App() {
     })
     .filter(Boolean);
   const totalUnassignedLeaders = unassignedLeaderRecords.reduce((sum, r) => sum + r.unassigned, 0);
-  function autoAssignAllUnassignedLeaders() {
+  function autoAssignAllUnassignedLeaders(targetRecords = unassignedLeaderRecords, scope = 'all registrations') {
     if (!isAdmin) {
       window.alert('Only the admin account can assign registration sections.');
       return;
     }
-    if (!unassignedLeaderRecords.length) return;
+    const pendingRecords = targetRecords.filter(record => Number(record.leaders || 0) > leaderSectionsOf(record));
+    if (!pendingRecords.length) return;
+    const pendingTotal = pendingRecords.reduce((sum, record) => sum + Number(record.leaders || 0) - leaderSectionsOf(record), 0);
     const confirmed = window.confirm(
-      `Automatically assign ${fmt(totalUnassignedLeaders)} unassigned unit leaders across ${fmt(unassignedLeaderRecords.length)} registrations, distributed in proportion to each registration's scout section counts? Existing assignments will be kept.`
+      `Automatically assign ${fmt(pendingTotal)} unassigned unit leaders across ${fmt(pendingRecords.length)} registrations in ${scope}, distributed in proportion to each registration's scout section counts? Existing assignments will be kept.`
     );
     if (!confirmed) return;
 
+    const targetIds = new Set(pendingRecords.map(record => record.id));
     setDb(prev => ({
       ...prev,
-      records: prev.records.map(record => autoAssignUnassignedLeaders(record))
+      records: prev.records.map(record => targetIds.has(record.id) ? autoAssignUnassignedLeaders(record) : record)
     }));
   }
   const validationIssues = records
@@ -2122,7 +2125,19 @@ export default function App() {
                 <div className="mmrr-consolidation-list" id="transmittal-consolidation-list">
                   <div className="mmrr-consolidation-heading">
                     <strong>Registration entries needing consolidation</strong>
-                    <span>{transmittalIssueRecords.length} {transmittalIssueRecords.length === 1 ? 'entry' : 'entries'}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px' }}>
+                        <span>{transmittalIssueRecords.length} {transmittalIssueRecords.length === 1 ? 'entry' : 'entries'}</span>
+                        {isAdmin && transmittalIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r)) && (
+                          <button
+                            type="button"
+                            className="btn gold"
+                            style={{ padding: '5px 9px', fontSize: '11px' }}
+                            onClick={() => autoAssignAllUnassignedLeaders(transmittalIssueRecords, `the ${transmittalMonth} ${transmittalYear} transmittal`)}
+                          >
+                            <Users size={13}/> Auto-assign
+                          </button>
+                        )}
+                      </div>
                   </div>
                   {transmittalIssueRecords.map(r => (
                     <button
@@ -2489,7 +2504,19 @@ export default function App() {
                   <div className="mmrr-consolidation-list" id="mmrr-consolidation-list">
                     <div className="mmrr-consolidation-heading">
                       <strong>Registration entries needing consolidation</strong>
-                      <span>{mmrrIssueRecords.length} {mmrrIssueRecords.length === 1 ? 'entry' : 'entries'}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px' }}>
+                        <span>{mmrrIssueRecords.length} {mmrrIssueRecords.length === 1 ? 'entry' : 'entries'}</span>
+                        {isAdmin && mmrrIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r)) && (
+                          <button
+                            type="button"
+                            className="btn gold"
+                            style={{ padding: '5px 9px', fontSize: '11px' }}
+                            onClick={() => autoAssignAllUnassignedLeaders(mmrrIssueRecords, `the ${mmrrMonth} ${mmrrYear} MMRR`)}
+                          >
+                            <Users size={13}/> Auto-assign
+                          </button>
+                        )}
+                      </div>
                     </div>
                     {mmrrIssueRecords.map(r => (
                       <button
