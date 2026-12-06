@@ -27,31 +27,101 @@ const LEADER_SECTIONS = [
   ['circleManager', 'Circle Manager (Rover Scouts)']
 ];
 const leaderSectionsOf = r => LEADER_SECTIONS.reduce((sum, [key]) => sum + Number(r[key] || 0), 0);
+const distributeProportionally = (total, weights) => {
+  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
+  if (!weightTotal) return weights.map(() => 0);
+
+  const allocations = weights.map(weight => Math.floor(total * weight / weightTotal));
+  const remainders = weights.map((weight, index) => ({
+    index,
+    value: (total * weight / weightTotal) - allocations[index]
+  }));
+  remainders
+    .sort((a, b) => b.value - a.value)
+    .slice(0, total - allocations.reduce((sum, count) => sum + count, 0))
+    .forEach(({ index }) => { allocations[index] += 1; });
+  return allocations;
+};
 const autoAssignUnassignedLeaders = record => {
   const unassigned = Math.max(0, Math.round(Number(record.leaders || 0) - leaderSectionsOf(record)));
   if (!unassigned) return record;
 
   const weights = SECTIONS.map(([key]) => Math.max(0, Number(record[key] || 0)));
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
-  const allocations = weights.map(weight => totalWeight ? Math.floor(unassigned * weight / totalWeight) : 0);
-  const remainders = weights.map((weight, index) => ({
-    index,
-    value: totalWeight ? (unassigned * weight / totalWeight) - allocations[index] : 0
-  }));
-
-  if (!totalWeight) {
-    allocations[0] = unassigned;
-  } else {
-    remainders
-      .sort((a, b) => b.value - a.value)
-      .slice(0, unassigned - allocations.reduce((sum, count) => sum + count, 0))
-      .forEach(({ index }) => { allocations[index] += 1; });
-  }
+  const allocations = totalWeight ? distributeProportionally(unassigned, weights) : [unassigned, 0, 0, 0, 0];
 
   return LEADER_SECTIONS.reduce((updated, [leaderKey], index) => ({
     ...updated,
     [leaderKey]: Number(updated[leaderKey] || 0) + allocations[index]
   }), record);
+};
+const autoAssignGenderFields = (record, sections, total, maleKey, femaleKey) => {
+  const counts = sections.map(([key]) => Number(record[key] || 0));
+  if (counts.some(count => !Number.isInteger(count) || count < 0)
+    || counts.reduce((sum, count) => sum + count, 0) !== Number(total)) return record;
+
+  let updated = record;
+  let knownMale = 0;
+  let knownFemale = 0;
+  const missingSplits = [];
+
+  for (const [index, [key]] of sections.entries()) {
+    const count = counts[index];
+    if (!count) continue;
+    const maleField = `${key}Male`;
+    const femaleField = `${key}Female`;
+    const hasMale = record[maleField] !== undefined && record[maleField] !== '';
+    const hasFemale = record[femaleField] !== undefined && record[femaleField] !== '';
+
+    if (!hasMale && !hasFemale) {
+      missingSplits.push({ maleField, femaleField, count });
+      continue;
+    }
+
+    const male = hasMale ? Number(record[maleField]) : count - Number(record[femaleField]);
+    const female = hasFemale ? Number(record[femaleField]) : count - Number(record[maleField]);
+    if (!Number.isInteger(male) || !Number.isInteger(female) || male < 0 || female < 0 || male + female !== count) return record;
+    knownMale += male;
+    knownFemale += female;
+    if (!hasMale || !hasFemale) {
+      updated = { ...updated, [maleField]: male, [femaleField]: female };
+    }
+  }
+
+  if (!missingSplits.length) return updated;
+  const totalMale = Number(record[maleKey] || 0);
+  const totalFemale = Number(record[femaleKey] || 0);
+  const missingTotal = missingSplits.reduce((sum, item) => sum + item.count, 0);
+  const remainingMale = totalMale - knownMale;
+  const remainingFemale = totalFemale - knownFemale;
+  if (!Number.isInteger(totalMale) || !Number.isInteger(totalFemale)
+    || totalMale + totalFemale !== Number(total)
+    || remainingMale < 0 || remainingFemale < 0
+    || remainingMale + remainingFemale !== missingTotal) return updated;
+
+  const maleAllocations = distributeProportionally(remainingMale, missingSplits.map(item => item.count));
+  return missingSplits.reduce((result, item, index) => ({
+    ...result,
+    [item.maleField]: maleAllocations[index],
+    [item.femaleField]: item.count - maleAllocations[index]
+  }), updated);
+};
+const autoAssignLeaderFields = record => {
+  const withLeaderCounts = autoAssignUnassignedLeaders(record);
+  return autoAssignGenderFields(withLeaderCounts, LEADER_SECTIONS, Number(withLeaderCounts.leaders || 0), 'leaderMale', 'leaderFemale');
+};
+const autoAssignScoutSectionFields = record => {
+  const maleOnlySections = ['kid', 'kab', 'boy'];
+  const maleOnlyRecord = maleOnlySections.reduce((updated, key) => {
+    const count = Number(record[key] || 0);
+    if (!count) return updated;
+    const maleField = `${key}Male`;
+    const femaleField = `${key}Female`;
+    if (Number(record[maleField] || 0) === count && Number(record[femaleField] || 0) === 0) return updated;
+    return { ...updated, [maleField]: count, [femaleField]: 0 };
+  }, record);
+
+  return autoAssignGenderFields(maleOnlyRecord, SECTIONS, scoutsOf(maleOnlyRecord), 'male', 'female');
 };
 const scoutSectionGenderIssues = record => SECTIONS
   .filter(([key]) => Number(record[key] || 0) > 0)
@@ -466,6 +536,24 @@ export default function App() {
     })
     .filter(Boolean);
   const totalUnassignedLeaders = unassignedLeaderRecords.reduce((sum, r) => sum + r.unassigned, 0);
+  function autoAssignListedRecords(targetRecords, assignRecord, label, scope, assignmentNote = '') {
+    if (!isAdmin) {
+      window.alert('Only the admin account can assign registration sections.');
+      return;
+    }
+    const pendingRecords = targetRecords.filter(record => assignRecord(record) !== record);
+    if (!pendingRecords.length) return;
+    const confirmed = window.confirm(
+      `Automatically fill missing ${label} for ${fmt(pendingRecords.length)} ${scope}? ${assignmentNote} Other entered values will be kept, and missing gender counts will be distributed proportionally to section counts when totals match.`
+    );
+    if (!confirmed) return;
+
+    const targetIds = new Set(pendingRecords.map(record => record.id));
+    setDb(prev => ({
+      ...prev,
+      records: prev.records.map(record => targetIds.has(record.id) ? assignRecord(record) : record)
+    }));
+  }
   function autoAssignAllUnassignedLeaders(targetRecords = unassignedLeaderRecords, scope = 'all registrations') {
     if (!isAdmin) {
       window.alert('Only the admin account can assign registration sections.');
@@ -2130,16 +2218,28 @@ export default function App() {
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px' }}>
                       <span>{transmittalIssueRecords.length} {transmittalIssueRecords.length === 1 ? 'entry' : 'entries'}</span>
                       {isAdmin && (
-                        <button
-                          type="button"
-                          className="btn gold"
-                          style={{ padding: '5px 9px', fontSize: '11px' }}
-                          disabled={!transmittalIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r))}
-                          title={transmittalIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r)) ? 'Auto-assign unassigned leaders in these listed entries' : 'No unassigned leaders in these listed entries'}
-                          onClick={() => autoAssignAllUnassignedLeaders(transmittalIssueRecords, 'the listed transmittal entries')}
-                        >
-                          <Users size={13}/> Auto-assign leaders to sections
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="btn gold"
+                            style={{ padding: '5px 9px', fontSize: '11px' }}
+                            disabled={!transmittalIssueRecords.some(r => autoAssignLeaderFields(r) !== r)}
+                            title="Fill missing leader role counts and leader gender fields in these entries"
+                            onClick={() => autoAssignListedRecords(transmittalIssueRecords, autoAssignLeaderFields, 'leader assignments', 'listed Transmittal entries')}
+                          >
+                            <UserRound size={13}/> Auto-assign leaders
+                          </button>
+                          <button
+                            type="button"
+                            className="btn gold"
+                            style={{ padding: '5px 9px', fontSize: '11px' }}
+                            disabled={!transmittalIssueRecords.some(r => autoAssignScoutSectionFields(r) !== r)}
+                            title="Set Kid, Kab, and Boy Scouts to Male only; fill other missing section gender fields when totals match"
+                            onClick={() => autoAssignListedRecords(transmittalIssueRecords, autoAssignScoutSectionFields, 'scout section gender breakdowns', 'listed Transmittal entries', 'Kid, Kab, and Boy Scout splits will be set to Male only, replacing existing splits for those sections.')}
+                          >
+                            <School size={13}/> Auto-assign sections
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -2513,16 +2613,28 @@ export default function App() {
                       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px' }}>
                         <span>{mmrrIssueRecords.length} {mmrrIssueRecords.length === 1 ? 'entry' : 'entries'}</span>
                         {isAdmin && (
-                          <button
-                            type="button"
-                            className="btn gold"
-                            style={{ padding: '5px 9px', fontSize: '11px' }}
-                            disabled={!mmrrIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r))}
-                            title={mmrrIssueRecords.some(r => Number(r.leaders || 0) > leaderSectionsOf(r)) ? 'Auto-assign unassigned leaders in these listed entries' : 'No unassigned leaders in these listed entries'}
-                            onClick={() => autoAssignAllUnassignedLeaders(mmrrIssueRecords, 'the listed MMRR entries')}
-                          >
-                            <Users size={13}/> Auto-assign leaders to sections
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="btn gold"
+                              style={{ padding: '5px 9px', fontSize: '11px' }}
+                              disabled={!mmrrIssueRecords.some(r => autoAssignLeaderFields(r) !== r)}
+                              title="Fill missing leader role counts and leader gender fields in these entries"
+                              onClick={() => autoAssignListedRecords(mmrrIssueRecords, autoAssignLeaderFields, 'leader assignments', 'listed MMRR entries')}
+                            >
+                              <UserRound size={13}/> Auto-assign leaders
+                            </button>
+                            <button
+                              type="button"
+                              className="btn gold"
+                              style={{ padding: '5px 9px', fontSize: '11px' }}
+                              disabled={!mmrrIssueRecords.some(r => autoAssignScoutSectionFields(r) !== r)}
+                              title="Set Kid, Kab, and Boy Scouts to Male only; fill other missing section gender fields when totals match"
+                              onClick={() => autoAssignListedRecords(mmrrIssueRecords, autoAssignScoutSectionFields, 'scout section gender breakdowns', 'listed MMRR entries', 'Kid, Kab, and Boy Scout splits will be set to Male only, replacing existing splits for those sections.')}
+                            >
+                              <School size={13}/> Auto-assign sections
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
